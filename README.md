@@ -1,6 +1,7 @@
 # Font Parsing｜字体解析与全维度覆盖检测系统
 
 ---
+![fonts_page](pic/fonts_page.png)
 
 ## 直接访问使用（需要全局 VPN）
 [https://font-parsing.vercel.app](https://font-parsing.vercel.app)
