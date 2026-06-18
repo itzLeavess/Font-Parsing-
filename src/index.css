@@ -1,0 +1,304 @@
+@import "tailwindcss";
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.scene-tooltip, 
+div.scene-tooltip, 
+.scene-container .scene-tooltip,
+.float-tooltip-kap, 
+div.float-tooltip-kap, 
+.scene-container .float-tooltip-kap {
+  background: rgba(0, 0, 0, 0) !important;
+  background-color: rgba(0, 0, 0, 0) !important;
+  border: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.pdf-export-mode {
+  background: #ffffff !important;
+  color: #171717 !important;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-neutral-50: #fafafa;
+  --color-neutral-100: #f5f5f5;
+  --color-neutral-150: #eeeeee;
+  --color-neutral-200: #e5e5e5;
+  --color-neutral-300: #d4d4d4;
+  --color-neutral-400: #a3a3a3;
+  --color-neutral-500: #737373;
+  --color-neutral-600: #525252;
+  --color-neutral-700: #404040;
+  --color-neutral-800: #262626;
+  --color-neutral-900: #171717;
+  --color-slate-50: #f8fafc;
+  --color-blue-50: #eff6ff;
+  --color-blue-100: #dbeafe;
+  --color-blue-500: #3b82f6;
+  --color-blue-600: #2563eb;
+  --color-blue-700: #1d4ed8;
+  --color-green-50: #f0fdf4;
+  --color-green-100: #dcfce7;
+  --color-green-500: #22c55e;
+  --color-green-600: #16a34a;
+  --color-green-700: #15803d;
+  --color-green-800: #166534;
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #059669;
+  --color-amber-50: #fffbeb;
+  --color-amber-100: #fef3c7;
+  --color-amber-500: #f59e0b;
+  --color-red-50: #fef2f2;
+  --color-red-100: #fee2e2;
+  --color-red-200: #fecaca;
+  --color-red-500: #ef4444;
+  --color-red-700: #b91c1c;
+  --color-pink-500: #ec4899;
+  --color-pink-600: #db2777;
+}
+
+.pdf-export-mode :where(.border-neutral-200\/80) {
+  border-color: rgba(229, 229, 229, 0.8) !important;
+}
+
+.pdf-export-mode :where(.border-neutral-200\/60) {
+  border-color: rgba(229, 229, 229, 0.6) !important;
+}
+
+.pdf-export-mode :where(.border-neutral-200\/50) {
+  border-color: rgba(229, 229, 229, 0.5) !important;
+}
+
+.pdf-export-mode :where(.border-neutral-100\/80) {
+  border-color: rgba(245, 245, 245, 0.8) !important;
+}
+
+.pdf-export-mode :where(.border-neutral-100\/60) {
+  border-color: rgba(245, 245, 245, 0.6) !important;
+}
+
+.pdf-export-mode :where(.border-neutral-100\/30) {
+  border-color: rgba(245, 245, 245, 0.3) !important;
+}
+
+.pdf-export-mode :where(.border-neutral-150\/50) {
+  border-color: rgba(238, 238, 238, 0.5) !important;
+}
+
+.pdf-export-mode :where(.border-green-100\/50) {
+  border-color: rgba(220, 252, 231, 0.5) !important;
+}
+
+.pdf-export-mode :where(.bg-neutral-50\/50) {
+  background-color: rgba(250, 250, 250, 0.5) !important;
+}
+
+.pdf-export-mode :where(.bg-neutral-50\/40) {
+  background-color: rgba(250, 250, 250, 0.4) !important;
+}
+
+.pdf-export-mode :where(.bg-neutral-50\/20) {
+  background-color: rgba(250, 250, 250, 0.2) !important;
+}
+
+.pdf-export-mode :where(.bg-green-50\/10) {
+  background-color: rgba(240, 253, 244, 0.1) !important;
+}
+
+.pdf-export-mode [data-pdf-page] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 34px 34px 40px;
+  line-height: 1.58;
+}
+
+.pdf-export-mode [data-pdf-page] + [data-pdf-page] {
+  margin-top: 28px;
+}
+
+.pdf-export-mode [data-pdf-section] {
+  line-height: 1.62;
+}
+
+.pdf-export-mode [data-pdf-section] + [data-pdf-section] {
+  margin-top: 42px !important;
+}
+
+.pdf-export-mode h1 {
+  line-height: 1.22 !important;
+}
+
+.pdf-export-mode h3 {
+  margin-bottom: 22px !important;
+  line-height: 1.45 !important;
+}
+
+.pdf-export-mode table {
+  line-height: 1.45 !important;
+}
+
+.pdf-export-mode th {
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+}
+
+.pdf-export-mode td {
+  padding-top: 14px !important;
+  padding-bottom: 14px !important;
+}
+
+.pdf-export-mode p,
+.pdf-export-mode li {
+  line-height: 1.68 !important;
+}
+
+.pdf-export-mode .report-world-map {
+  height: 410px !important;
+}
+
+.pdf-export-mode :where(.text-\[8px\]) {
+  font-size: 10px !important;
+  line-height: 1.5 !important;
+}
+
+.pdf-export-mode :where(.text-\[9px\]) {
+  font-size: 10.5px !important;
+  line-height: 1.55 !important;
+}
+
+.pdf-export-mode :where(.text-\[10px\]) {
+  font-size: 11.5px !important;
+  line-height: 1.6 !important;
+}
+
+.pdf-export-mode :where(.text-\[11px\]) {
+  font-size: 12.5px !important;
+  line-height: 1.65 !important;
+}
+
+.pdf-export-mode :where(.text-xs) {
+  line-height: 1.62 !important;
+}
+
+.pdf-export-mode :where(.rounded-lg.border, .rounded-xl.border) {
+  padding: 20px !important;
+}
+
+.pdf-export-mode :where(.space-y-1\.5 > :not([hidden]) ~ :not([hidden])) {
+  margin-top: 10px !important;
+}
+
+.pdf-export-mode :where(.space-y-2 > :not([hidden]) ~ :not([hidden])) {
+  margin-top: 12px !important;
+}
+
+.pdf-export-mode :where(.space-y-3 > :not([hidden]) ~ :not([hidden])) {
+  margin-top: 16px !important;
+}
+
+.pdf-export-mode :where(.space-y-4 > :not([hidden]) ~ :not([hidden])) {
+  margin-top: 24px !important;
+}
+
+.pdf-export-mode :where(.gap-1, .gap-1\.5) {
+  gap: 8px !important;
+}
+
+.pdf-export-mode :where(.gap-2) {
+  gap: 12px !important;
+}
+
+.pdf-export-mode :where(.gap-3) {
+  gap: 16px !important;
+}
+
+.pdf-export-mode :where(.gap-4) {
+  gap: 22px !important;
+}
+
+.pdf-export-mode :where(.gap-y-2) {
+  row-gap: 12px !important;
+}
+
+.pdf-export-mode :where(.gap-x-6) {
+  column-gap: 32px !important;
+}
+
+.pdf-export-mode :where(.px-1, .px-1\.5, .px-2) {
+  padding-left: 9px !important;
+  padding-right: 9px !important;
+}
+
+.pdf-export-mode :where(.py-0\.5, .py-1, .py-1\.5) {
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
+}
+
+.pdf-export-mode :where(.p-1\.5) {
+  padding: 10px 12px !important;
+}
+
+.pdf-export-mode :where(.p-3, .p-3\.5, .p-4) {
+  padding: 20px !important;
+}
+
+.pdf-export-mode :where(.pb-2) {
+  padding-bottom: 12px !important;
+}
+
+.pdf-export-mode :where(.pt-1\.5, .pt-2) {
+  padding-top: 12px !important;
+}
+
+.pdf-export-mode :where(.mt-1, .mt-1\.5, .mt-2, .mt-2\.5) {
+  margin-top: 10px !important;
+}
+
+.pdf-export-mode :where(.mb-1, .mb-1\.5, .mb-2, .mb-3) {
+  margin-bottom: 10px !important;
+}
+
+.pdf-export-mode :where(.flex.items-center.justify-between.py-1\.5) {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  min-height: 32px;
+}
+
+.pdf-export-mode .pdf-unicode-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  column-gap: 32px !important;
+  row-gap: 10px !important;
+}
+
+.pdf-export-mode .pdf-unicode-grid > div {
+  min-width: 0 !important;
+  min-height: 42px !important;
+  overflow: visible !important;
+  align-items: center !important;
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+}
+
+.pdf-export-mode .pdf-unicode-grid span {
+  line-height: 1.55 !important;
+  overflow: visible !important;
+}
+
+.pdf-export-mode .pdf-unicode-grid .truncate {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+}
