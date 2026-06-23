@@ -14,8 +14,16 @@ import * as topojson from "topojson-client";
 import { Map as MapIcon, Globe as GlobeIcon, ChevronDown, ChevronUp, Sliders } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
-const localGeoUrl = "./geo/ne_110m_admin_0_countries.geojson";
+type AtlasResolution = 50 | 110;
+
+const geoUrls: Record<50 | 110, string> = {
+  50: "./geo/countries-50m.json",
+  110: "./geo/countries-110m.json",
+};
 const Globe = React.lazy(() => import("react-globe.gl"));
+
+const getGeoSourceUrl = (resolution: AtlasResolution) =>
+  resolution === 110 ? geoUrls[110] : geoUrls[50];
 
 interface WorldMapProps {
   fontData?: {
@@ -806,8 +814,7 @@ export default function WorldMap({
 }: WorldMapProps) {
   const [localViewMode, setLocalViewMode] = useState<"globe" | "flat">(isReportEmbed ? "flat" : "globe");
   const [isControlPanelCollapsed, setIsControlPanelCollapsed] = useState(false);
-  const [atlasResolution, setAtlasResolution] = useState<number>(110);
-  const resolution = atlasResolution <= 80 ? "50m" : "110m";
+  const [atlasResolution, setAtlasResolution] = useState<AtlasResolution>(110);
   const viewMode =
     controlledViewMode !== undefined ? controlledViewMode : localViewMode;
   const setViewMode =
@@ -831,7 +838,7 @@ export default function WorldMap({
   }>({ x: 0, y: 0, content: null });
 
   useEffect(() => {
-    // Reset states for loading the new resolution dataset
+    // Reset states for loading the map dataset
     setIsGlobeReady(false);
     setCountries({ features: [] });
     setLoadingProgress(0);
@@ -844,7 +851,7 @@ export default function WorldMap({
       });
     }, 150);
 
-    fetch(localGeoUrl)
+    fetch(getGeoSourceUrl(atlasResolution))
       .then((res) => res.json())
       .then((geoData: any) => {
         const geoJson = geoData?.type === "FeatureCollection"
@@ -853,7 +860,6 @@ export default function WorldMap({
               geoData,
               geoData.objects.countries,
             ) as any;
-
         // Split French Guiana from France if present
         const franceIdx = geoJson.features.findIndex(
           (f: any) =>
@@ -918,7 +924,7 @@ export default function WorldMap({
         progressIntervalRef.current = null;
       }
     };
-  }, [resolution]);
+  }, [atlasResolution]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -1229,19 +1235,30 @@ export default function WorldMap({
                 <span className="text-[9px] font-bold text-neutral-400 font-mono uppercase tracking-wider">边界精细度</span>
                 <span className="text-[10px] font-bold text-neutral-900 font-mono bg-neutral-100 px-1.5 py-0.5 rounded leading-none">{atlasResolution}m</span>
               </div>
-              
-              <input 
-                type="range" 
-                min="40" 
-                max="120" 
-                step="10" 
-                value={atlasResolution} 
-                onChange={(e) => setAtlasResolution(parseInt(e.target.value))}
-                className="w-full h-1 bg-neutral-100 rounded appearance-none cursor-pointer accent-neutral-800"
-              />
-              <div className="flex justify-between">
-                <span className="text-[8px] text-neutral-400 font-mono">精密 (40m)</span>
-                <span className="text-[8px] text-neutral-400 font-mono">粗略 (120m)</span>
+
+              <div className="grid grid-cols-2 gap-1 rounded-md bg-neutral-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => setAtlasResolution(50)}
+                  className={`h-7 rounded text-[10px] font-bold font-mono transition-colors cursor-pointer select-none ${
+                    atlasResolution === 50
+                      ? "bg-white text-neutral-900 shadow-sm"
+                      : "text-neutral-500 hover:text-neutral-900"
+                  }`}
+                >
+                  精细
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAtlasResolution(110)}
+                  className={`h-7 rounded text-[10px] font-bold font-mono transition-colors cursor-pointer select-none ${
+                    atlasResolution === 110
+                      ? "bg-white text-neutral-900 shadow-sm"
+                      : "text-neutral-500 hover:text-neutral-900"
+                  }`}
+                >
+                  策略
+                </button>
               </div>
             </div>
           </motion.div>
@@ -1289,7 +1306,7 @@ export default function WorldMap({
                 countries.features.length > 0 && (
                   <React.Suspense fallback={null}>
                     <Globe
-                      key={resolution}
+                      key={`globe-${atlasResolution}`}
                       backgroundColor="rgba(0,0,0,0)"
                       ref={globeRef}
                       onGlobeReady={() => {
@@ -1300,7 +1317,7 @@ export default function WorldMap({
                       height={containerSize.height}
                       globeImageUrl="//unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
                       polygonsData={countries.features}
-                      polygonResolution={3}
+                      polygonCapCurvatureResolution={5}
                       polygonAltitude={(feat: any) => {
                         const { info } = getCountryInfo(feat);
                         return info ? 0.012 : 0.005; // Slightly elevate matched countries

@@ -1,8 +1,9 @@
-import * as opentype from 'opentype.js';
+import type { Font } from 'opentype.js';
 
 export async function parseFontFile(file: File): Promise<{
     fontName: string;
     buffer: ArrayBuffer | null;
+    parsedFont: Font | null;
     supportedChars: Set<number>;
     glyphCount: number;
     error: string | null;
@@ -10,14 +11,15 @@ export async function parseFontFile(file: File): Promise<{
     return new Promise((resolve) => {
         const reader = new FileReader();
 
-        reader.onload = function (e) {
+        reader.onload = async function (e) {
             if (!e.target || !e.target.result) {
-                resolve({ fontName: '', buffer: null, supportedChars: new Set(), glyphCount: 0, error: "Failed to read file." });
+                resolve({ fontName: '', buffer: null, parsedFont: null, supportedChars: new Set(), glyphCount: 0, error: "Failed to read file." });
                 return;
             }
 
             try {
                 const buffer = e.target.result as ArrayBuffer;
+                const opentype = await import('opentype.js');
                 const font = opentype.parse(buffer);
                 
                 const supportedChars = new Set<number>();
@@ -43,6 +45,7 @@ export async function parseFontFile(file: File): Promise<{
                 resolve({
                     fontName,
                     buffer,
+                    parsedFont: font,
                     supportedChars,
                     glyphCount,
                     error: null,
@@ -52,6 +55,7 @@ export async function parseFontFile(file: File): Promise<{
                 resolve({
                     fontName: '',
                     buffer: null,
+                    parsedFont: null,
                     supportedChars: new Set(),
                     glyphCount: 0,
                     error: `Font parsing failed: ${errorMsg}`,
@@ -60,7 +64,7 @@ export async function parseFontFile(file: File): Promise<{
         };
 
         reader.onerror = () => {
-            resolve({ fontName: '', buffer: null, supportedChars: new Set(), glyphCount: 0, error: "Error reading file." });
+            resolve({ fontName: '', buffer: null, parsedFont: null, supportedChars: new Set(), glyphCount: 0, error: "Error reading file." });
         };
 
         reader.readAsArrayBuffer(file);

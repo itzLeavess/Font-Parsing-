@@ -11,7 +11,7 @@ import {
   lazy,
 } from "react";
 import { parseFontFile } from "./lib/fontParser";
-import * as opentype from "opentype.js";
+import type { Font } from "opentype.js";
 import {
   UNICODE_BLOCKS,
   STANDARD_BLOCKS,
@@ -78,6 +78,7 @@ interface FontData {
   fontFamilyCSS: string;
   supportedChars: Set<number>;
   glyphCount: number;
+  parsedFont?: Font;
   buffer?: ArrayBuffer;
   fileSize?: number;
   lastModified?: number;
@@ -150,6 +151,9 @@ const previewColorPairs = [
   { text: "#4c0519", bg: "#fff1f2" },
 ];
 
+const DEFAULT_VARIABLE_PREVIEW_TEXT = "ABCDEFGHIJKL\n0123456789\nabcdefghijkl";
+const LEGACY_VARIABLE_PREVIEW_TEXT = "ABCDEFGHIJKL";
+
 export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -160,15 +164,15 @@ export default function App() {
   const [unicodeOuterMode, setUnicodeOuterMode] = useState<"all" | "existing">("all");
 
   // Variable / weight preview state
-  const [variablePreviewText, setVariablePreviewText] = useState("ABCDEFGHIJKL");
+  const [variablePreviewText, setVariablePreviewText] = useState(DEFAULT_VARIABLE_PREVIEW_TEXT);
   const [variationValues, setVariationValues] = useState<Record<string, number>>({});
   const [variablePreviewSize, setVariablePreviewSize] = useState(72);
   const [variableLetterSpacing, setVariableLetterSpacing] = useState(0);
   const [variableLineHeight, setVariableLineHeight] = useState(1.15);
   const [variableTextColor, setVariableTextColor] = useState("#171717");
   const [variableBgColor, setVariableBgColor] = useState("#ffffff");
-  const [variableTextAlign, setVariableTextAlign] = useState<"left" | "center" | "right">("left");
-  const [variableVerticalAlign, setVariableVerticalAlign] = useState<"top" | "middle" | "bottom">("top");
+  const [variableTextAlign, setVariableTextAlign] = useState<"left" | "center" | "right">("center");
+  const [variableVerticalAlign, setVariableVerticalAlign] = useState<"top" | "middle" | "bottom">("middle");
   const [exportAnimationOpen, setExportAnimationOpen] = useState(false);
   const [animationDuration, setAnimationDuration] = useState(4);
   const [animationFps, setAnimationFps] = useState(30);
@@ -176,7 +180,7 @@ export default function App() {
   const [animationLoopMode, setAnimationLoopMode] = useState<LoopMode>("pingpong");
   const [animationSizeRatio, setAnimationSizeRatio] = useState<AnimationSizeRatio>("16:9");
   const [animationAxisConfigs, setAnimationAxisConfigs] = useState<Array<AxisAnimationSettings & { enabled: boolean; fixedValue: number }>>([]);
-  const [animationPreviewPlaying, setAnimationPreviewPlaying] = useState(false);
+  const [animationPreviewPlaying, setAnimationPreviewPlaying] = useState(true);
   const [animationPreviewProgress, setAnimationPreviewProgress] = useState(0);
   const [numericInputDrafts, setNumericInputDrafts] = useState<Record<string, string>>({});
   const variablePreviewEditableRef = useRef<HTMLDivElement | null>(null);
@@ -377,24 +381,12 @@ export default function App() {
   }, [customTargetChars, customSearchQuery, customFilterMode, fontData]);
 
   const parsedBaseFont = useMemo(() => {
-    if (!fontData?.buffer) return null;
-    try {
-      return opentype.parse(fontData.buffer);
-    } catch (e) {
-      console.error("Failed parsing base font with opentype.js:", e);
-      return null;
-    }
-  }, [fontData?.buffer]);
+    return fontData?.parsedFont ?? null;
+  }, [fontData?.parsedFont]);
 
   const parsedCompFont = useMemo(() => {
-    if (!comparisonFontData?.buffer) return null;
-    try {
-      return opentype.parse(comparisonFontData.buffer);
-    } catch (e) {
-      console.error("Failed parsing comparison font with opentype.js:", e);
-      return null;
-    }
-  }, [comparisonFontData?.buffer]);
+    return comparisonFontData?.parsedFont ?? null;
+  }, [comparisonFontData?.parsedFont]);
 
   const diffResult = useMemo(() => {
     if (!fontData || !comparisonFontData) {
@@ -594,10 +586,17 @@ export default function App() {
       fixedValue: axis.defaultValue,
       easing: "quint",
     })));
-    setAnimationPreviewPlaying(false);
+    setAnimationPreviewPlaying(true);
     setAnimationPreviewProgress(0);
     setNumericInputDrafts({});
   }, [animationExportAxes, variableAxes]);
+
+  useEffect(() => {
+    setVariablePreviewText((current) => current === LEGACY_VARIABLE_PREVIEW_TEXT ? DEFAULT_VARIABLE_PREVIEW_TEXT : current);
+    setVariableTextAlign((current) => current === "left" ? "center" : current);
+    setVariableVerticalAlign((current) => current === "top" ? "middle" : current);
+    setAnimationPreviewPlaying(true);
+  }, []);
 
   const variationSettingsCSS = useMemo(() => {
     return Object.entries(variationValues)
@@ -1321,6 +1320,7 @@ export default function App() {
         fontFamilyCSS: uniqueFontFamilyName,
         supportedChars: result.supportedChars,
         glyphCount: result.glyphCount,
+        parsedFont: result.parsedFont || undefined,
         buffer: result.buffer || undefined,
       });
     }
@@ -2691,15 +2691,15 @@ export default function App() {
     setDiffCurrentPage(1);
     setDiffZoomChar(null);
 
-    setVariablePreviewText("ABCDEFGHIJKL");
+    setVariablePreviewText(DEFAULT_VARIABLE_PREVIEW_TEXT);
     setVariationValues({});
     setVariablePreviewSize(72);
     setVariableLetterSpacing(0);
     setVariableLineHeight(1.15);
     setVariableTextColor("#171717");
     setVariableBgColor("#ffffff");
-    setVariableTextAlign("left");
-    setVariableVerticalAlign("top");
+    setVariableTextAlign("center");
+    setVariableVerticalAlign("middle");
     setExportAnimationOpen(false);
     setAnimationDuration(4);
     setAnimationFps(30);
@@ -2707,7 +2707,7 @@ export default function App() {
     setAnimationLoopMode("pingpong");
     setAnimationSizeRatio("16:9");
     setAnimationAxisConfigs([]);
-    setAnimationPreviewPlaying(false);
+    setAnimationPreviewPlaying(true);
     setAnimationPreviewProgress(0);
     setNumericInputDrafts({});
     setVariablePreviewStickyOffset(0);
@@ -2817,6 +2817,7 @@ export default function App() {
         fontFamilyCSS: uniqueFontFamilyName,
         supportedChars: result.supportedChars,
         glyphCount: result.glyphCount,
+        parsedFont: result.parsedFont || undefined,
         buffer: result.buffer || undefined,
         fileSize: file.size,
         lastModified: file.lastModified,

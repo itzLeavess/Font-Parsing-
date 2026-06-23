@@ -42,7 +42,7 @@ interface ExportAnimationDialogProps {
 type SizeRatio = "auto" | "1:1" | "4:3" | "3:4" | "16:9" | "9:16";
 type VideoQuality = "small" | "balanced" | "high" | "max";
 
-const fallbackText = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789\n可变字体 Variable Font Preview\n永 字重变化 100 -> 700";
+const fallbackText = "ABCDEFGHIJKL\n0123456789\nabcdefghijkl";
 
 const easingOptions: Array<{ value: EasingName; label: string }> = [
   { value: "linear", label: "线性" },
@@ -69,6 +69,33 @@ const videoQualityOptions: Array<{ value: VideoQuality; label: string; descripti
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
+const getAxisRange = (axes: VariableAxisOption[], tag: string) => {
+  const axis = axes.find((candidate) => candidate.tag.toLowerCase() === tag.toLowerCase());
+  if (!axis) return null;
+  return {
+    min: Math.min(axis.min, axis.max),
+    max: Math.max(axis.min, axis.max),
+  };
+};
+
+const formatFontWeightDescriptor = (axes: VariableAxisOption[]) => {
+  const range = getAxisRange(axes, "wght");
+  if (!range) return "1 1000";
+  return `${Math.max(1, Math.round(range.min))} ${Math.min(1000, Math.round(range.max))}`;
+};
+
+const formatFontStretchDescriptor = (axes: VariableAxisOption[]) => {
+  const range = getAxisRange(axes, "wdth");
+  if (!range) return "25% 151%";
+  return `${Math.max(1, range.min)}% ${Math.max(1, range.max)}%`;
+};
+
+const formatFontStyleDescriptor = (axes: VariableAxisOption[]) => {
+  const range = getAxisRange(axes, "slnt");
+  if (!range) return "normal";
+  return `oblique ${range.min}deg ${range.max}deg`;
+};
+
 export default function ExportAnimationDialog({
   open,
   onClose,
@@ -93,8 +120,8 @@ export default function ExportAnimationDialog({
   sizeRatio,
 }: ExportAnimationDialogProps) {
   const animationRef = useRef<number>(0);
-  const [format, setFormat] = useState<ExportFormat>("webm");
-  const [videoQuality, setVideoQuality] = useState<VideoQuality>("balanced");
+  const [format, setFormat] = useState<ExportFormat>("mp4");
+  const [videoQuality, setVideoQuality] = useState<VideoQuality>("max");
   const [previewAxisValues, setPreviewAxisValues] = useState<Record<string, number>>({});
   const [progress, setProgress] = useState<ExportProgress>({ status: "idle", message: "", percent: 0 });
   const [fontDataUrl, setFontDataUrl] = useState("");
@@ -217,24 +244,29 @@ export default function ExportAnimationDialog({
       await document.fonts.ready;
     } catch {
       const face = new FontFace(fontFamily, fontBuffer.slice(0), {
-        weight: "1 1000",
-        stretch: "25% 151%",
-        style: "normal",
+        weight: formatFontWeightDescriptor(axes),
+        stretch: formatFontStretchDescriptor(axes),
+        style: formatFontStyleDescriptor(axes),
       });
       await face.load();
       document.fonts.add(face);
       await document.fonts.ready;
     }
-  }, [fontBuffer, fontFamily, previewSize, previewText]);
+  }, [axes, fontBuffer, fontFamily, previewSize, previewText]);
 
   const renderFrameTo = useCallback(async (canvas: HTMLCanvasElement, frameIndex: number, frameCount: number, frameSettings: AnimationExportSettings) => {
     const axisValues = { ...fixedAxisValues, ...getFrameAxisValues(frameSettings, frameIndex, frameCount) };
-    canvas.width = frameSettings.width;
-    canvas.height = frameSettings.height;
+    if (canvas.width !== frameSettings.width) canvas.width = frameSettings.width;
+    if (canvas.height !== frameSettings.height) canvas.height = frameSettings.height;
     await renderFrameToCanvas({
       canvas,
       fontFamily,
+      fontBuffer,
       fontDataUrl,
+      preferSvg: false,
+      variableAxes: axes,
+      sourceWidth: previewRect?.width,
+      sourceHeight: previewRect?.height,
       text: previewText || fallbackText,
       fontSize: previewSize,
       letterSpacing,
@@ -246,7 +278,7 @@ export default function ExportAnimationDialog({
       backgroundColor: frameSettings.backgroundColor,
       transparentBackground: false,
     });
-  }, [fixedAxisValues, fontDataUrl, fontFamily, letterSpacing, lineHeight, previewSize, previewText, textAlign, textColor, verticalAlign]);
+  }, [axes, fixedAxisValues, fontBuffer, fontDataUrl, fontFamily, letterSpacing, lineHeight, previewRect?.height, previewRect?.width, previewSize, previewText, textAlign, textColor, verticalAlign]);
 
   const startPreview = useCallback(() => {
     cancelAnimationFrame(animationRef.current);

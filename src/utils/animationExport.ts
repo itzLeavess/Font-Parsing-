@@ -1,3 +1,4 @@
+import * as opentype from "opentype.js";
 import { applyEasing, EasingName } from "./easing";
 import { createStoredZip, downloadBlob, ZipFileEntry } from "./download";
 
@@ -41,8 +42,12 @@ export interface AnimationExportSettings {
 export interface RenderFrameOptions {
   canvas: HTMLCanvasElement;
   fontFamily: string;
+  fontBuffer?: ArrayBuffer;
   fontDataUrl?: string;
   preferSvg?: boolean;
+  variableAxes?: VariableAxisOption[];
+  sourceWidth?: number;
+  sourceHeight?: number;
   text: string;
   fontSize: number;
   letterSpacing: number;
@@ -248,6 +253,16 @@ const drawTextWithLetterSpacing = (
   });
 };
 
+const parsedFontCache = new WeakMap<ArrayBuffer, opentype.Font>();
+
+const getParsedExportFont = (fontBuffer: ArrayBuffer) => {
+  const cached = parsedFontCache.get(fontBuffer);
+  if (cached) return cached;
+  const parsed = opentype.parse(fontBuffer.slice(0));
+  parsedFontCache.set(fontBuffer, parsed);
+  return parsed;
+};
+
 const wrapText = (context: CanvasRenderingContext2D, text: string, maxWidth: number, letterSpacing: number) => {
   const lines: string[] = [];
   text.split(/\r?\n/).forEach((paragraph, paragraphIndex, paragraphs) => {
@@ -268,6 +283,42 @@ const wrapText = (context: CanvasRenderingContext2D, text: string, maxWidth: num
   return lines;
 };
 
+const wrapTextWithMeasure = (
+  text: string,
+  maxWidth: number,
+  measure: (value: string) => number,
+) => {
+  const lines: string[] = [];
+  text.split(/\r?\n/).forEach((paragraph, paragraphIndex, paragraphs) => {
+    let line = "";
+    Array.from(paragraph || " ").forEach((char) => {
+      const next = `${line}${char}`;
+      if (line && measure(next) > maxWidth) {
+        lines.push(line);
+        line = char;
+      } else {
+        line = next;
+      }
+    });
+    lines.push(line);
+    if (paragraphIndex < paragraphs.length - 1 && paragraph === "") lines.push("");
+  });
+  return lines;
+};
+
+const getExportTextMetrics = (options: Pick<RenderFrameOptions, "canvas" | "fontSize" | "letterSpacing" | "sourceWidth" | "sourceHeight">) => {
+  const sourceWidth = Math.max(1, options.sourceWidth || 960);
+  const sourceHeight = Math.max(1, options.sourceHeight || 540);
+  const scale = Math.min(options.canvas.width / sourceWidth, options.canvas.height / sourceHeight);
+  const exportFontSize = Math.max(12, options.fontSize * scale);
+  return {
+    scale,
+    exportFontSize,
+    exportLetterSpacing: options.letterSpacing * scale,
+    padding: Math.max(12, options.fontSize * 0.18) * scale,
+  };
+};
+
 const escapeHtml = (value: string) =>
   value
     .replace(/&/g, "&amp;")
@@ -283,10 +334,44 @@ const loadImage = (source: string) =>
     image.src = source;
   });
 
+const getAxisValue = (values: Record<string, number>, tag: string) => {
+  const lowerTag = tag.toLowerCase();
+  const entry = Object.entries(values).find(([key]) => key.toLowerCase() === lowerTag);
+  return entry?.[1];
+};
+
+const getAxisRange = (axes: VariableAxisOption[] | undefined, tag: string) => {
+  const axis = axes?.find((candidate) => candidate.tag.toLowerCase() === tag.toLowerCase());
+  if (!axis) return null;
+  return {
+    min: Math.min(axis.min, axis.max),
+    max: Math.max(axis.min, axis.max),
+  };
+};
+
+const formatFontWeightDescriptor = (axes: VariableAxisOption[] | undefined) => {
+  const range = getAxisRange(axes, "wght");
+  if (!range) return "1 1000";
+  return `${Math.max(1, Math.round(range.min))} ${Math.min(1000, Math.round(range.max))}`;
+};
+
+const formatFontStretchDescriptor = (axes: VariableAxisOption[] | undefined) => {
+  const range = getAxisRange(axes, "wdth");
+  if (!range) return "25% 151%";
+  return `${Math.max(1, range.min)}% ${Math.max(1, range.max)}%`;
+};
+
+const formatFontStyleDescriptor = (axes: VariableAxisOption[] | undefined) => {
+  const range = getAxisRange(axes, "slnt");
+  if (!range) return "normal";
+  return `oblique ${range.min}deg ${range.max}deg`;
+};
+
 const renderFrameToCanvasWithSvg = async (options: RenderFrameOptions) => {
   const {
     canvas,
     fontDataUrl,
+    variableAxes,
     text,
     fontSize,
     letterSpacing,
@@ -305,18 +390,17 @@ const renderFrameToCanvasWithSvg = async (options: RenderFrameOptions) => {
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw new Error("无法创建导出画布");
 
-  const padding = Math.max(24, Math.round(canvas.width * 0.05));
-  const scale = canvas.width / 960;
-  const exportFontSize = Math.max(12, fontSize * scale);
-  const exportLetterSpacing = letterSpacing * scale;
+  const { padding, exportFontSize, exportLetterSpacing } = getExportTextMetrics(options);
   const values = axisValues || (axisTag ? { [axisTag]: axisValue ?? 0 } : {});
   const fontVariationSettings = Object.entries(values)
     .map(([tag, value]) => `'${escapeHtml(tag)}' ${value}`)
     .join(", ");
-  const wghtValue = values.wght ?? values.WGHT;
-  const wdthValue = values.wdth ?? values.WDTH;
+  const wghtValue = getAxisValue(values, "wght");
+  const wdthValue = getAxisValue(values, "wdth");
+  const slntValue = getAxisValue(values, "slnt");
   const fontWeight = typeof wghtValue === "number" ? Math.round(Math.max(1, Math.min(1000, wghtValue))) : 600;
   const fontStretch = typeof wdthValue === "number" ? `${Math.round(Math.max(1, wdthValue))}%` : "normal";
+  const fontStyle = typeof slntValue === "number" ? `oblique ${slntValue}deg` : "normal";
   const backgroundRect = transparentBackground ? "" : `<rect width="100%" height="100%" fill="${escapeHtml(backgroundColor)}"/>`;
   const svg = `
 <svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${canvas.width} ${canvas.height}">
@@ -325,9 +409,9 @@ const renderFrameToCanvasWithSvg = async (options: RenderFrameOptions) => {
       @font-face {
         font-family: "VariableExportFont";
         src: url("${fontDataUrl}");
-        font-weight: 1 1000;
-        font-stretch: 25% 151%;
-        font-style: normal;
+        font-weight: ${formatFontWeightDescriptor(variableAxes)};
+        font-stretch: ${formatFontStretchDescriptor(variableAxes)};
+        font-style: ${formatFontStyleDescriptor(variableAxes)};
       }
     </style>
   </defs>
@@ -342,7 +426,7 @@ const renderFrameToCanvasWithSvg = async (options: RenderFrameOptions) => {
       font-size: ${exportFontSize}px;
       font-weight: ${fontWeight};
       font-stretch: ${fontStretch};
-      font-style: normal;
+      font-style: ${fontStyle};
       font-variation-settings: ${fontVariationSettings || "normal"};
       letter-spacing: ${exportLetterSpacing}px;
       line-height: ${lineHeight};
@@ -367,6 +451,90 @@ const renderFrameToCanvasWithSvg = async (options: RenderFrameOptions) => {
   }
 };
 
+const renderFrameToCanvasWithOpenType = (options: RenderFrameOptions) => {
+  const {
+    canvas,
+    fontBuffer,
+    text,
+    fontSize,
+    letterSpacing,
+    lineHeight,
+    color,
+    textAlign,
+    verticalAlign = "top",
+    axisTag,
+    axisValue,
+    axisValues,
+    backgroundColor,
+    transparentBackground,
+  } = options;
+  if (!fontBuffer) throw new Error("缺少导出字体数据");
+
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("无法创建导出画布");
+
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  if (!transparentBackground) {
+    context.globalAlpha = 1;
+    context.globalCompositeOperation = "source-over";
+    context.fillStyle = backgroundColor;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  const font = getParsedExportFont(fontBuffer);
+  const values = axisValues || (axisTag ? { [axisTag]: axisValue ?? 0 } : {});
+  const variation = Object.fromEntries(
+    Object.entries(values).map(([tag, value]) => [tag.padEnd(4, " ").slice(0, 4), value]),
+  );
+  const { padding, exportFontSize, exportLetterSpacing } = getExportTextMetrics(options);
+  const cssLineHeightPx = exportFontSize * lineHeight;
+  const maxWidth = canvas.width - padding * 2;
+  const renderOptions = {
+    kerning: true,
+    variation,
+    letterSpacing: exportFontSize > 0 ? exportLetterSpacing / exportFontSize : 0,
+    fill: color,
+    drawLayers: false,
+    drawSVG: false,
+  };
+  const measureLine = (value: string) => font.getAdvanceWidth(value, exportFontSize, renderOptions);
+  const lines = wrapTextWithMeasure(text, maxWidth, measureLine);
+  const unitsPerEm = font.unitsPerEm || 1000;
+  const ascent = ((font.ascender || unitsPerEm * 0.8) / unitsPerEm) * exportFontSize;
+  const descent = (Math.abs(font.descender || -unitsPerEm * 0.2) / unitsPerEm) * exportFontSize;
+  const contentHeight = lines.length > 0 ? cssLineHeightPx * lines.length : 0;
+  const lineExtraSpace = Math.max(0, cssLineHeightPx - ascent - descent);
+  const firstBaselineOffset = lineExtraSpace / 2 + ascent;
+  const startY = verticalAlign === "middle"
+    ? Math.max(padding, (canvas.height - contentHeight) / 2)
+    : verticalAlign === "bottom"
+      ? Math.max(padding, canvas.height - padding - contentHeight)
+      : padding;
+
+  const variableFont = font as opentype.Font & { variation?: { set: (coordinates: Record<string, number>) => void } };
+  variableFont.variation?.set(variation);
+
+  context.save();
+  context.globalAlpha = 1;
+  context.globalCompositeOperation = "source-over";
+  context.fillStyle = color;
+  lines.forEach((line, index) => {
+    const y = startY + firstBaselineOffset + index * cssLineHeightPx;
+    if (y > canvas.height - padding / 2) return;
+    const lineWidth = measureLine(line);
+    const x = textAlign === "center"
+      ? canvas.width / 2 - lineWidth / 2
+      : textAlign === "right"
+        ? canvas.width - padding - lineWidth
+        : padding;
+    const path = font.getPath(line, x, y, exportFontSize, renderOptions);
+    path.fill = color;
+    path.stroke = undefined;
+    path.draw(context);
+  });
+  context.restore();
+};
+
 const renderFrameToCanvasNative = (options: RenderFrameOptions) => {
   const {
     canvas,
@@ -389,14 +557,13 @@ const renderFrameToCanvasNative = (options: RenderFrameOptions) => {
 
   context.clearRect(0, 0, canvas.width, canvas.height);
   if (!transparentBackground) {
+    context.globalAlpha = 1;
+    context.globalCompositeOperation = "source-over";
     context.fillStyle = backgroundColor;
     context.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  const padding = Math.max(24, Math.round(canvas.width * 0.05));
-  const scale = canvas.width / 960;
-  const exportFontSize = Math.max(12, fontSize * scale);
-  const exportLetterSpacing = letterSpacing * scale;
+  const { padding, exportFontSize, exportLetterSpacing } = getExportTextMetrics(options);
   const cssLineHeightPx = exportFontSize * lineHeight;
   const maxWidth = canvas.width - padding * 2;
 
@@ -404,10 +571,13 @@ const renderFrameToCanvasNative = (options: RenderFrameOptions) => {
   const fontVariationSettings = Object.entries(values)
     .map(([tag, value]) => `"${tag}" ${value}`)
     .join(", ");
-  const wghtValue = values.wght ?? values.WGHT;
+  const wghtValue = getAxisValue(values, "wght");
+  const wdthValue = getAxisValue(values, "wdth");
   const fontWeight = typeof wghtValue === "number" ? Math.round(Math.max(1, Math.min(1000, wghtValue))) : 600;
+  const fontStretch = typeof wdthValue === "number" ? `${Math.round(Math.max(1, wdthValue))}%` : "normal";
   context.font = `${fontWeight} ${exportFontSize}px "${fontFamily}", sans-serif`;
-  (context as any).fontVariationSettings = fontVariationSettings;
+  (context as any).fontVariationSettings = fontVariationSettings || "normal";
+  if ("fontStretch" in context) (context as any).fontStretch = fontStretch;
   context.fillStyle = color;
   context.textBaseline = "alphabetic";
 
@@ -438,6 +608,14 @@ export const renderFrameToCanvas = async (options: RenderFrameOptions) => {
       return;
     } catch (error) {
       console.warn("SVG export rendering failed, falling back to native canvas text.", error);
+    }
+  }
+  if (options.fontBuffer) {
+    try {
+      renderFrameToCanvasWithOpenType(options);
+      return;
+    } catch (error) {
+      console.warn("OpenType export rendering failed, falling back to native canvas text.", error);
     }
   }
   renderFrameToCanvasNative(options);
@@ -530,6 +708,10 @@ export const exportVideo = async (
   if (!mimeType) throw new Error(`当前浏览器不支持 ${format.toUpperCase()} 编码`);
 
   const totalFrames = getTotalFrames(settings);
+  if (canvas.width !== settings.width) canvas.width = settings.width;
+  if (canvas.height !== settings.height) canvas.height = settings.height;
+  await renderFrame(0, totalFrames);
+
   const stream = canvas.captureStream(0);
   const videoTrack = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined;
   const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: settings.videoBitrate || (settings.fps >= 60 ? 12_000_000 : 8_000_000) });
@@ -542,7 +724,9 @@ export const exportVideo = async (
     recorder.onerror = () => reject(new Error(`${format.toUpperCase()} 编码失败`));
   });
 
-  recorder.start();
+  recorder.start(1000);
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  videoTrack?.requestFrame();
   const startedAt = performance.now();
   for (let i = 0; i < totalFrames; i++) {
     await renderFrame(i, totalFrames);
@@ -560,12 +744,17 @@ export const exportVideo = async (
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     }
   }
+  if (recorder.state === "recording") recorder.requestData();
+  await new Promise((resolve) => setTimeout(resolve, Math.max(80, Math.round(1000 / settings.fps))));
   recorder.stop();
   await stopped;
   stream.getTracks().forEach((track) => track.stop());
 
+  const blob = new Blob(chunks, { type: mimeType });
+  if (blob.size === 0) throw new Error(`${format.toUpperCase()} 编码没有产生有效数据，请重试或切换导出格式`);
+
   downloadBlob(
-    new Blob(chunks, { type: mimeType }),
+    blob,
     `variable-font-animation-${(settings.axes.map((axis) => axis.tag).join("-") || settings.axisTag || "axis")}.${format}`,
   );
 };
